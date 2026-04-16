@@ -1166,9 +1166,12 @@ class CustomElements
 			$configPath = null;
 		}
 
+        $config = null;
+        $twigLoader = System::getContainer()->get('contao.twig.filesystem_loader');
+        $twigConfigProvider = System::getContainer()->get('twig_config_parser.config.provider');
+
 		if ($configPath === null) {
 			try {
-				$twigLoader = System::getContainer()->get('contao.twig.filesystem_loader');
 				$configPath = substr($twigLoader->getSourceContext($twigLoader->getFirst($type))->getPath(), 0, -10) . '_config.php';
 			}
 			catch (\Exception $e) {
@@ -1185,11 +1188,15 @@ class CustomElements
 				$configPath = $allConfigs[0];
 			}
 			else {
-				return;
+                $config = $twigConfigProvider->getConfiguration($twigLoader->getFirst($type));
+
+                if (null === $config) {
+                    return null;
+                }
 			}
 		}
 
-		$config = include $configPath;
+		$config ??= include $configPath;
 
 		if ($config) {
 			$config['fields'] = is_array($config['fields'] ?? null) ? $config['fields'] : array();
@@ -1448,6 +1455,7 @@ class CustomElements
 		}
 
 		$twigLoader = System::getContainer()->get('contao.twig.filesystem_loader');
+        $twigConfigProvider = System::getContainer()->get('twig_config_parser.config.provider');
 		$saveToCache = true;
 		$elements = array();
 
@@ -1478,17 +1486,23 @@ class CustomElements
 				}
 			}
 
+            $config = null;
+
 			if ($configPath === null || !file_exists($configPath)) {
 				if (isset($fallbackConfigPaths[$template])) {
 					$configPath = $fallbackConfigPaths[$template];
 				}
 				else {
-					continue;
+                    $config = $twigConfigProvider->getConfiguration($twigLoader->getFirst($template));
+
+                    if (null === $config) {
+                        continue;
+                    }
 				}
 			}
 
 			try {
-				$config = include $configPath;
+				$config ??= include $configPath;
 			}
 			catch (\Throwable $exception) {
 				$request = System::getContainer()->get('request_stack')->getCurrentRequest();
